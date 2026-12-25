@@ -6,14 +6,15 @@ const CTA_ROUTE_URL =
 export async function onRequestGet() {
 	try {
 		const upstream = await fetch(CTA_ROUTE_URL, {
-			signal: AbortSignal.timeout(8000), // frontend XHR has no timeout; don't spin forever
-			cf: { cacheTtl: 60 }, // edge-cache the CTA response for 60s
+			signal: AbortSignal.timeout(5000),
+			cf: { cacheTtl: 60 },
 		});
 		if (!upstream.ok) throw new Error(`CTA returned HTTP ${upstream.status}`);
 
-		// Frontend reads CTARoutes.RouteInfo without a try/catch, so reject bad payloads here.
 		const data = await upstream.json();
-		if (!data?.CTARoutes?.RouteInfo) throw new Error('Unexpected CTA payload');
+		if (typeof data?.CTARoutes?.RouteInfo?.RouteStatus !== 'string') {
+			throw new Error('Unexpected CTA payload');
+		}
 
 		return Response.json(data, {
 			headers: {
