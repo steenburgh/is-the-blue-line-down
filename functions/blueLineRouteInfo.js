@@ -3,36 +3,26 @@
 const CTA_ROUTE_URL =
 	'https://lapi.transitchicago.com/api/1.0/routes.aspx?routeid=Blue&outputtype=JSON';
 
+const json = (body, status, cacheControl) =>
+	Response.json(body, {
+		status,
+		headers: { 'Cache-Control': cacheControl, 'X-Content-Type-Options': 'nosniff' },
+	});
+
 export async function onRequestGet() {
 	try {
 		const upstream = await fetch(CTA_ROUTE_URL, {
 			signal: AbortSignal.timeout(5000),
 			cf: { cacheTtl: 60 },
 		});
-		if (!upstream.ok) throw new Error(`CTA returned HTTP ${upstream.status}`);
-
+		// Non-2xx responses fail to parse or fail this shape check.
 		const data = await upstream.json();
 		if (typeof data?.CTARoutes?.RouteInfo?.RouteStatus !== 'string') {
-			throw new Error('Unexpected CTA payload');
+			throw new Error(`Unexpected CTA payload (HTTP ${upstream.status})`);
 		}
-
-		return Response.json(data, {
-			headers: {
-				'Cache-Control': 'public, max-age=30',
-				'X-Content-Type-Options': 'nosniff',
-			},
-		});
+		return json(data, 200, 'public, max-age=30');
 	} catch (err) {
 		console.error('blueLineRouteInfo:', err);
-		return Response.json(
-			{ error: 'Failed to retrieve route info.' },
-			{
-				status: 502,
-				headers: {
-					'Cache-Control': 'no-store',
-					'X-Content-Type-Options': 'nosniff',
-				},
-			}
-		);
+		return json({ error: 'Failed to retrieve route info.' }, 502, 'no-store');
 	}
 }
